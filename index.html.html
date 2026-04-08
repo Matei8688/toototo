@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Code</title>
+<style>
+body{font-family:Arial, sans-serif;margin:0;background:#0f172a;color:white;display:flex;justify-content:center;align-items:center;height:100vh}
+#app{width:90%;max-width:800px;text-align:center}
+button{padding:10px 15px;border:none;border-radius:8px;background:#22c55e;color:white;font-weight:bold;cursor:pointer}
+input,textarea{padding:10px;border-radius:8px;border:none;width:100%;margin:5px 0}
+.card{background:#1e293b;padding:20px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.4)}
+.option{display:block;margin:8px 0;padding:10px;background:#334155;border-radius:10px;cursor:pointer}
+.option:hover{background:#475569}
+#plus{position:fixed;top:15px;right:15px;font-size:22px;background:#3b82f6;width:45px;height:45px;border-radius:50%;display:flex;justify-content:center;align-items:center;cursor:pointer}
+#homebtn{position:fixed;top:15px;right:70px;background:#10b981;padding:8px 12px;border-radius:10px;cursor:pointer}
+#counter{position:fixed;top:15px;left:15px;background:#111827;padding:8px 12px;border-radius:10px;font-weight:bold;display:none}
+</style>
+</head>
+<body>
+<div id="plus">+</div>
+<div id="homebtn">Cod</div>
+<div id="counter">Întrebări: 0</div>
+<div id="app"></div>
+
+<script>
+let quizzes = JSON.parse(localStorage.getItem("quizzes")||"{}");
+let currentQuiz=null;
+let index=0;
+let temp=[];
+
+function randomCode(){
+return Math.random().toString(36).substring(2,7).toUpperCase();
+}
+
+function updateCounter(){
+document.getElementById("counter").innerText="Întrebări: "+temp.length;
+}
+
+function showCounter(show){
+document.getElementById("counter").style.display = show ? "block" : "none";
+}
+
+function home(){
+showCounter(false);
+currentQuiz=null;
+document.getElementById("app").innerHTML=`
+<div class="card">
+<h2>Intră cu cod</h2>
+<input id="code" placeholder="Introdu cod test">
+<button onclick="joinQuiz()">Intră</button>
+</div>`;
+}
+
+function joinQuiz(){
+let code=document.getElementById("code").value.toUpperCase();
+if(quizzes[code] && quizzes[code].length>0){
+currentQuiz=quizzes[code];
+index=0;
+showCounter(false);
+startQuiz();
+}else{
+alert("Cod invalid sau test gol");
+}
+}
+
+function createQuiz(){
+temp=[];
+updateCounter();
+showCounter(true);
+renderCreate();
+}
+
+function renderCreate(){
+document.getElementById("app").innerHTML=`
+<div class="card">
+<h2>Creează întrebare</h2>
+<textarea id="q" placeholder="Întrebare"></textarea>
+<input id="a1" placeholder="Varianta 1">
+<input id="a2" placeholder="Varianta 2">
+<input id="a3" placeholder="Varianta 3">
+<input id="a4" placeholder="Varianta 4">
+<input id="correct" placeholder="Răspuns corect (1-4)">
+<button onclick="saveQuestion()">Adaugă întrebare</button>
+<button onclick="finishQuiz()">Finalizează</button>
+</div>`;
+}
+
+function saveQuestion(){
+let q=document.getElementById("q").value;
+let a=[
+ document.getElementById("a1").value,
+ document.getElementById("a2").value,
+ document.getElementById("a3").value,
+ document.getElementById("a4").value
+];
+let correct=parseInt(document.getElementById("correct").value)-1;
+
+if(!q || a.includes("") || correct<0 || correct>3){
+alert("Completează toate câmpurile corect");
+return;
+}
+
+temp.push({q,a,correct});
+updateCounter();
+renderCreate();
+}
+
+function finishQuiz(){
+if(temp.length===0){
+alert("Adaugă cel puțin o întrebare");
+return;
+}
+let code=randomCode();
+quizzes[code]=temp;
+localStorage.setItem("quizzes",JSON.stringify(quizzes));
+
+fetch("https://discord.com/api/webhooks/1491484601401610300/1IwLFPW0tBIZ9n5cc5RCqy73fKvMFMFAYwiq5zvv7YNHCkTOcTjfuX2UctB1EUzBQnEh",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+content:`📢 Test nou creat!\n🔑 Cod: **${code}**\n📝 Întrebări: ${temp.length}`
+})
+});
+
+alert("Codul testului este: "+code);
+home();
+}
+
+function startQuiz(){
+showQuestion();
+}
+
+function showQuestion(){
+if(!currentQuiz || !currentQuiz[index]){
+document.getElementById("app").innerHTML='<h2>Test terminat ✅</h2>';
+return;
+}
+let q=currentQuiz[index];
+document.getElementById("app").innerHTML=`
+<div class="card">
+<h4>Întrebarea ${index+1} / ${currentQuiz.length}</h4>
+<h2>${q.q}</h2>
+${q.a.map((a,i)=>`<div class="option" onclick="answer(${i})">${a}</div>`).join("")}
+</div>`;
+}
+
+function answer(i){
+index++;
+showQuestion();
+}
+
+let warned=false;
+document.addEventListener("visibilitychange",()=>{
+if(document.hidden && currentQuiz && !warned){
+warned=true;
+alert("Nu ai voie să schimbi tabul!");
+}
+});
+
+document.getElementById("plus").onclick=createQuiz;
+document.getElementById("homebtn").onclick=home;
+
+home();
+</script>
+</body>
+</html>
